@@ -347,28 +347,23 @@ class CategoryEditor(ctk.CTkToplevel):
         self.name_entry = ctk.CTkEntry(panel, height=38, placeholder_text="Ex.: Testes")
         self.name_entry.pack(fill="x", padx=22)
 
-        ctk.CTkLabel(panel, text="Cor (HEX)", text_color=TEXT, font=app_font(12)).pack(
+        ctk.CTkLabel(panel, text="Cor", text_color=TEXT, font=app_font(12)).pack(
             anchor="w", padx=22, pady=(14, 6)
         )
-        color_row = ctk.CTkFrame(panel, fg_color="transparent")
-        color_row.pack(fill="x", padx=22)
-        self.color_entry = ctk.CTkEntry(color_row, height=38, width=190)
-        self.color_entry.pack(side="left", fill="x", expand=True)
-        ctk.CTkButton(
-            color_row,
+        self.selected_color = category["color"] if category else NEON_BLUE
+        self.color_button = ctk.CTkButton(
+            panel,
             text="Escolher cor",
-            width=125,
             height=38,
-            fg_color=SIDEBAR,
-            hover_color=SIDEBAR_HOVER,
+            border_width=1,
+            border_color="#979DA2",
             command=self.choose_color,
-        ).pack(side="left", padx=(8, 0))
+        )
+        self.color_button.pack(fill="x", padx=22)
+        self._update_color_button()
 
         if category:
             self.name_entry.insert(0, category["name"])
-            self.color_entry.insert(0, category["color"])
-        else:
-            self.color_entry.insert(0, NEON_BLUE)
         self.name_entry.focus_set()
 
         ctk.CTkButton(
@@ -380,19 +375,32 @@ class CategoryEditor(ctk.CTkToplevel):
             command=self.save,
         ).pack(fill="x", padx=22, pady=(22, 20))
 
+    def _update_color_button(self):
+        hex_color = self.selected_color or NEON_BLUE
+        r = int(hex_color[1:3], 16)
+        g = int(hex_color[3:5], 16)
+        b = int(hex_color[5:7], 16)
+        luminance = 0.299 * r + 0.587 * g + 0.114 * b
+        text_color = TEXT if luminance > 150 else WHITE
+        self.color_button.configure(
+            fg_color=hex_color,
+            hover_color=hex_color,
+            text_color=text_color,
+        )
+
     def choose_color(self):
-        initial = self.color_entry.get().strip() or NEON_BLUE
+        initial = self.selected_color or NEON_BLUE
         try:
             selected = colorchooser.askcolor(color=initial, parent=self)[1]
         except tk.TclError:
             selected = None
         if selected:
-            self.color_entry.delete(0, "end")
-            self.color_entry.insert(0, selected.upper())
+            self.selected_color = selected.upper()
+            self._update_color_button()
 
     def save(self):
         name = self.name_entry.get().strip()
-        color = self.color_entry.get().strip()
+        color = self.selected_color
         if not name:
             messagebox.showwarning("Campo obrigatório", "Informe o nome da categoria.", parent=self)
             return
