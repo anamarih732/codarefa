@@ -1036,12 +1036,6 @@ class CodarefaApp(ctk.CTk):
             font=app_font(13, weight="bold"),
             command=self.open_category_manager,
         ).pack(fill="x")
-        ctk.CTkLabel(
-            footer,
-            text="ORGANIZE. CONSTRUA. ENTREGUE.",
-            text_color="#647A9F",
-            font=app_font(8, weight="bold"),
-        ).pack(pady=(13, 0))
 
     def _build_content(self):
         self.content = ctk.CTkFrame(self, fg_color=APP_BG, corner_radius=0)
@@ -1090,7 +1084,7 @@ class CodarefaApp(ctk.CTk):
         ).pack(anchor="w", pady=(3, 0))
         ctk.CTkLabel(
             title_box,
-            text="Tudo o que precisa ser feito no seu próximo deploy.",
+            text="Tudo o que precisa ser implementado nos seus projetos.",
             text_color=MUTED,
             font=app_font(12),
         ).pack(anchor="w", pady=(3, 0))
