@@ -921,6 +921,7 @@ class CodarefaApp(ctk.CTk):
         self.selected_project_id = None
         self.project_filter_options = {"Todos os projetos": None}
         self.search_text = ""
+        self.header_visible = True
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -1046,10 +1047,32 @@ class CodarefaApp(ctk.CTk):
         self.content = ctk.CTkFrame(self, fg_color=APP_BG, corner_radius=0)
         self.content.grid(row=0, column=1, sticky="nsew", padx=0, pady=0)
         self.content.grid_columnconfigure(0, weight=1)
-        self.content.grid_rowconfigure(4, weight=1)
+        self.content.grid_rowconfigure(3, weight=1)
 
-        top = ctk.CTkFrame(self.content, fg_color="transparent")
-        top.grid(row=0, column=0, sticky="ew", padx=32, pady=(28, 18))
+        header_toggle_bar = ctk.CTkFrame(self.content, fg_color="transparent")
+        header_toggle_bar.grid(row=0, column=0, sticky="ew", padx=32, pady=(14, 0))
+        self.header_toggle_btn = ctk.CTkButton(
+            header_toggle_bar,
+            text="▾  Ocultar cabeçalho",
+            width=150,
+            height=26,
+            corner_radius=6,
+            fg_color="transparent",
+            hover_color="#E6EDF7",
+            text_color=MUTED,
+            font=app_font(11, weight="bold"),
+            anchor="w",
+            cursor="hand2",
+            command=self.toggle_header,
+        )
+        self.header_toggle_btn.pack(side="left")
+
+        self.header_frame = ctk.CTkFrame(self.content, fg_color="transparent")
+        self.header_frame.grid(row=1, column=0, sticky="ew")
+        self.header_frame.grid_columnconfigure(0, weight=1)
+
+        top = ctk.CTkFrame(self.header_frame, fg_color="transparent")
+        top.grid(row=0, column=0, sticky="ew", padx=32, pady=(10, 18))
         top.grid_columnconfigure(0, weight=1)
         title_box = ctk.CTkFrame(top, fg_color="transparent")
         title_box.grid(row=0, column=0, sticky="w")
@@ -1082,7 +1105,7 @@ class CodarefaApp(ctk.CTk):
             command=self.add_task,
         ).grid(row=0, column=1, sticky="e", padx=(18, 0))
 
-        self.stats_frame = ctk.CTkFrame(self.content, fg_color="transparent")
+        self.stats_frame = ctk.CTkFrame(self.header_frame, fg_color="transparent")
         self.stats_frame.grid(row=1, column=0, sticky="ew", padx=32, pady=(0, 20))
         for column in range(4):
             self.stats_frame.grid_columnconfigure(column, weight=1)
@@ -1113,7 +1136,7 @@ class CodarefaApp(ctk.CTk):
             value_label.pack(anchor="w", padx=17, pady=(0, 14))
             self.stat_values[key] = value_label
 
-        toolbar = ctk.CTkFrame(self.content, fg_color="transparent")
+        toolbar = ctk.CTkFrame(self.header_frame, fg_color="transparent")
         toolbar.grid(row=2, column=0, sticky="ew", padx=32, pady=(0, 12))
         toolbar.grid_columnconfigure(1, weight=1)
         self.project_filter = ctk.CTkOptionMenu(
@@ -1143,15 +1166,26 @@ class CodarefaApp(ctk.CTk):
             text_color=TEXT,
             font=app_font(15, weight="bold"),
         )
-        self.section_label.grid(row=3, column=0, sticky="w", padx=34, pady=(0, 10))
+        self.section_label.grid(row=2, column=0, sticky="w", padx=34, pady=(0, 10))
 
         self.task_list = ctk.CTkScrollableFrame(
             self.content,
             fg_color="transparent",
             corner_radius=0,
         )
-        self.task_list.grid(row=4, column=0, sticky="nsew", padx=26, pady=(0, 20))
+        self.task_list.grid(row=3, column=0, sticky="nsew", padx=26, pady=(0, 20))
         self.task_list.grid_columnconfigure(0, weight=1)
+
+    def toggle_header(self):
+        self.header_visible = not self.header_visible
+        if self.header_visible:
+            self.header_frame.grid()
+            self.header_toggle_btn.configure(text="▾  Ocultar cabeçalho")
+            self.section_label.grid_configure(pady=(0, 10))
+        else:
+            self.header_frame.grid_remove()
+            self.header_toggle_btn.configure(text="▸  Mostrar cabeçalho")
+            self.section_label.grid_configure(pady=(12, 10))
 
     def refresh_all(self):
         project_ids = {item["id"] for item in self.db.get_projects()}
