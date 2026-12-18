@@ -279,12 +279,20 @@ class Database:
 
     def set_completed(self, task_id: int, completed: bool):
         with self.connection:
-            self.connection.execute(
-                """UPDATE tasks
-                   SET completed = ?, updated_at = CURRENT_TIMESTAMP
-                   WHERE id = ?""",
-                (1 if completed else 0, task_id),
-            )
+            if completed:
+                self.connection.execute(
+                    """UPDATE tasks
+                       SET completed = 1, urgent = 0, updated_at = CURRENT_TIMESTAMP
+                       WHERE id = ?""",
+                    (task_id,),
+                )
+            else:
+                self.connection.execute(
+                    """UPDATE tasks
+                       SET completed = 0, updated_at = CURRENT_TIMESTAMP
+                       WHERE id = ?""",
+                    (task_id,),
+                )
 
     def set_urgent(self, task_id: int, urgent: bool):
         with self.connection:
@@ -1342,17 +1350,18 @@ class CodarefaApp(ctk.CTk):
             font=app_font(14, weight="bold"),
             anchor="w",
         ).grid(row=0, column=0, sticky="w")
-        urgent_var = tk.BooleanVar(value=bool(task["urgent"]))
-        ctk.CTkCheckBox(
-            header,
-            text="Urgente",
-            variable=urgent_var,
-            text_color=MUTED,
-            font=app_font(11),
-            fg_color="#DC2626",
-            hover_color="#B91C1C",
-            command=lambda tid=task["id"], var=urgent_var: self.toggle_urgent(tid, var.get()),
-        ).grid(row=0, column=1, sticky="e", padx=(10, 12))
+        if not task["completed"]:
+            urgent_var = tk.BooleanVar(value=bool(task["urgent"]))
+            ctk.CTkCheckBox(
+                header,
+                text="Urgente",
+                variable=urgent_var,
+                text_color=MUTED,
+                font=app_font(11),
+                fg_color="#DC2626",
+                hover_color="#B91C1C",
+                command=lambda tid=task["id"], var=urgent_var: self.toggle_urgent(tid, var.get()),
+            ).grid(row=0, column=1, sticky="e", padx=(10, 12))
         variable = tk.BooleanVar(value=bool(task["completed"]))
         ctk.CTkCheckBox(
             header,
