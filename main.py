@@ -29,6 +29,8 @@ BORDER = "#E2E8F0"
 SOFT_BLUE = "#E8F3FF"
 COMPLETED_BG = "#ECFDF5"
 COMPLETED_BORDER = "#BBF7D0"
+URGENT_BG = "#FEF2F2"
+URGENT_BORDER = "#FECACA"
 
 DEFAULT_CATEGORIES = [
     ("Frontend", "#2563EB"),
@@ -98,6 +100,7 @@ class Database:
                     description TEXT NOT NULL DEFAULT '',
                     project_id INTEGER NOT NULL REFERENCES projects(id),
                     completed INTEGER NOT NULL DEFAULT 0,
+                    urgent INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )"""
@@ -116,6 +119,10 @@ class Database:
                 self.connection.execute(
                     "UPDATE tasks SET project_id = ? WHERE project_id IS NULL",
                     (default_project_id,),
+                )
+            if "urgent" not in task_columns:
+                self.connection.execute(
+                    "ALTER TABLE tasks ADD COLUMN urgent INTEGER NOT NULL DEFAULT 0"
                 )
             self.connection.execute(
                 """CREATE TRIGGER IF NOT EXISTS tasks_require_project_on_insert
@@ -210,7 +217,7 @@ class Database:
 
     def get_tasks(self, project_id: int | None = None):
         query = """SELECT t.id, t.title, t.description, t.project_id, p.name AS project_name,
-                          t.completed, t.created_at, t.updated_at
+                          t.completed, t.urgent, t.created_at, t.updated_at
                    FROM tasks t
                    INNER JOIN projects p ON p.id = t.project_id"""
         parameters = ()
@@ -277,6 +284,15 @@ class Database:
                    SET completed = ?, updated_at = CURRENT_TIMESTAMP
                    WHERE id = ?""",
                 (1 if completed else 0, task_id),
+            )
+
+    def set_urgent(self, task_id: int, urgent: bool):
+        with self.connection:
+            self.connection.execute(
+                """UPDATE tasks
+                   SET urgent = ?, updated_at = CURRENT_TIMESTAMP
+                   WHERE id = ?""",
+                (1 if urgent else 0, task_id),
             )
 
     def delete_task(self, task_id: int):
@@ -945,6 +961,7 @@ class CodarefaApp(ctk.CTk):
         self.status_buttons = {}
         nav_items = [
             ("all", "▦   Todas as tarefas"),
+            ("urgent", "⚠  Urgentes"),
             ("pending", "◷   Pendentes"),
             ("completed", "✓   Concluídas"),
         ]
@@ -1059,11 +1076,12 @@ class CodarefaApp(ctk.CTk):
 
         self.stats_frame = ctk.CTkFrame(self.content, fg_color="transparent")
         self.stats_frame.grid(row=1, column=0, sticky="ew", padx=32, pady=(0, 20))
-        for column in range(3):
+        for column in range(4):
             self.stats_frame.grid_columnconfigure(column, weight=1)
         self.stat_values = {}
         stats = [
             ("total", "TOTAL DE TAREFAS", "#168BFF"),
+            ("urgent", "URGENTES", "#DC2626"),
             ("pending", "PENDENTES", "#D97706"),
             ("completed", "CONCLUÍDAS", "#16A34A"),
         ]
@@ -1076,7 +1094,7 @@ class CodarefaApp(ctk.CTk):
                 border_color=BORDER,
                 height=120,
             )
-            card.grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 8, 8 if index < 2 else 0))
+            card.grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 8, 8 if index < 3 else 0))
             card.grid_propagate(False)
             ctk.CTkLabel(
                 card, text=label, text_color=MUTED, font=app_font(9, weight="bold")
@@ -1212,9 +1230,11 @@ class CodarefaApp(ctk.CTk):
     def refresh_tasks(self):
         all_tasks = self.db.get_tasks(self.selected_project_id)
         total = len(all_tasks)
+        urgent = sum(1 for item in all_tasks if item["urgent"])
         completed = sum(1 for item in all_tasks if item["completed"])
         pending = total - completed
         self.stat_values["total"].configure(text=str(total))
+        self.stat_values["urgent"].configure(text=str(urgent))
         self.stat_values["pending"].configure(text=str(pending))
         self.stat_values["completed"].configure(text=str(completed))
 
@@ -1229,7 +1249,7 @@ class CodarefaApp(ctk.CTk):
             else:
                 self.selected_category_id = None
 
-        status_names = {"all": "Todas as tarefas", "pending": "Tarefas pendentes", "completed": "Tarefas concluídas"}
+        status_names = {"all": "Todas as tarefas", "urgent": "Tarefas urgentes", "pending": "Tarefas pendentes", "completed": "Tarefas concluídas"}
         heading = status_names[self.status_filter]
         if category_name:
             heading = category_name
@@ -1248,6 +1268,8 @@ class CodarefaApp(ctk.CTk):
         filtered = []
         needle = self.search_text.casefold()
         for task in all_tasks:
+            if self.status_filter == "urgent" and not task["urgent"]:
+                continue
             if self.status_filter == "pending" and task["completed"]:
                 continue
             if self.status_filter == "completed" and not task["completed"]:
@@ -1289,12 +1311,22 @@ class CodarefaApp(ctk.CTk):
             self._create_task_card(task, index)
 
     def _create_task_card(self, task, index):
+        if task["completed"]:
+            card_bg = COMPLETED_BG
+            card_border = COMPLETED_BORDER
+        elif task["urgent"]:
+            card_bg = URGENT_BG
+            card_border = URGENT_BORDER
+        else:
+            card_bg = WHITE
+            card_border = BORDER
+
         card = ctk.CTkFrame(
             self.task_list,
-            fg_color=COMPLETED_BG if task["completed"] else WHITE,
+            fg_color=card_bg,
             corner_radius=12,
             border_width=1,
-            border_color=COMPLETED_BORDER if task["completed"] else BORDER,
+            border_color=card_border,
         )
         card.grid(row=index, column=0, sticky="ew", padx=8, pady=6)
         card.grid_columnconfigure(0, weight=1)
@@ -1310,6 +1342,17 @@ class CodarefaApp(ctk.CTk):
             font=app_font(14, weight="bold"),
             anchor="w",
         ).grid(row=0, column=0, sticky="w")
+        urgent_var = tk.BooleanVar(value=bool(task["urgent"]))
+        ctk.CTkCheckBox(
+            header,
+            text="Urgente",
+            variable=urgent_var,
+            text_color=MUTED,
+            font=app_font(11),
+            fg_color="#DC2626",
+            hover_color="#B91C1C",
+            command=lambda tid=task["id"], var=urgent_var: self.toggle_urgent(tid, var.get()),
+        ).grid(row=0, column=1, sticky="e", padx=(10, 12))
         variable = tk.BooleanVar(value=bool(task["completed"]))
         ctk.CTkCheckBox(
             header,
@@ -1320,7 +1363,7 @@ class CodarefaApp(ctk.CTk):
             fg_color="#16A34A",
             hover_color="#119742",
             command=lambda tid=task["id"], var=variable: self.toggle_task(tid, var.get()),
-        ).grid(row=0, column=1, sticky="e", padx=(10, 0))
+        ).grid(row=0, column=2, sticky="e")
 
         if task["description"]:
             ctk.CTkLabel(
@@ -1465,6 +1508,10 @@ class CodarefaApp(ctk.CTk):
 
     def toggle_task(self, task_id, completed):
         self.db.set_completed(task_id, completed)
+        self.refresh_tasks()
+
+    def toggle_urgent(self, task_id, urgent):
+        self.db.set_urgent(task_id, urgent)
         self.refresh_tasks()
 
     def remove_task(self, task_id, title):
