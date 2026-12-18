@@ -320,8 +320,8 @@ class CategoryEditor(ctk.CTkToplevel):
         self.db = db
         self.category = category
         self.on_save = on_save
-        self.title("Editar marcador" if category else "Nova categoria")
-        self.geometry("440x310")
+        self.title("Editar categoria" if category else "Nova categoria")
+        self.geometry("440x380")
         self.resizable(False, False)
         self.configure(fg_color=APP_BG)
         self.transient(master)
@@ -330,7 +330,7 @@ class CategoryEditor(ctk.CTkToplevel):
         panel = ctk.CTkFrame(self, fg_color=WHITE, corner_radius=16)
         panel.pack(fill="both", expand=True, padx=18, pady=18)
 
-        heading = "Editar marcador" if category else "Criar marcador"
+        heading = "Editar categoria" if category else "Criar categoria"
         ctk.CTkLabel(
             panel, text=heading, font=app_font(22, weight="bold"), text_color=TEXT
         ).pack(anchor="w", padx=22, pady=(20, 4))
@@ -434,11 +434,11 @@ class CategoryManager(ctk.CTkToplevel):
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=24, pady=(22, 14))
         ctk.CTkLabel(
-            header, text="Marcadores e categorias", font=app_font(23, weight="bold"), text_color=TEXT
+            header, text="Categorias", font=app_font(23, weight="bold"), text_color=TEXT
         ).pack(anchor="w")
         ctk.CTkLabel(
             header,
-            text="Personalize os marcadores usados para classificar suas tarefas.",
+            text="Personalize as categorias usadas para classificar suas tarefas.",
             text_color=MUTED,
         ).pack(anchor="w", pady=(4, 0))
 
@@ -514,7 +514,7 @@ class CategoryManager(ctk.CTkToplevel):
     def remove_category(self, category_id, name):
         confirmed = messagebox.askyesno(
             "Excluir categoria",
-            f"Deseja excluir '{name}'? O marcador será removido das tarefas que o utilizam.",
+            f"Deseja excluir '{name}'? A categoria será removida das tarefas que a utilizam.",
             parent=self,
         )
         if confirmed:
@@ -811,13 +811,13 @@ class TaskEditor(ctk.CTkToplevel):
 
         ctk.CTkLabel(
             panel,
-            text="Marcadores",
+            text="Categorias",
             text_color=TEXT,
             font=app_font(14, weight="bold"),
         ).pack(anchor="w", padx=24, pady=(19, 4))
         ctk.CTkLabel(
             panel,
-            text="Você pode selecionar mais de um marcador.",
+            text="Você pode selecionar mais de uma categoria.",
             text_color=MUTED,
             font=app_font(12),
         ).pack(anchor="w", padx=24, pady=(0, 10))
@@ -852,7 +852,7 @@ class TaskEditor(ctk.CTkToplevel):
         else:
             ctk.CTkLabel(
                 category_grid,
-                text="Nenhum marcador cadastrado. Você pode criá-los na área de categorias.",
+                text="Nenhuma categoria cadastrada. Você pode criá-las na área de categorias.",
                 text_color=MUTED,
                 wraplength=450,
             ).pack(padx=14, pady=16)
@@ -997,7 +997,7 @@ class CodarefaApp(ctk.CTk):
         category_heading.pack(fill="x", padx=22, pady=(0, 8))
         ctk.CTkLabel(
             category_heading,
-            text="MARCADORES",
+            text="CATEGORIAS",
             text_color="#8295B8",
             font=app_font(10, weight="bold"),
         ).pack(side="left")
@@ -1409,7 +1409,7 @@ class CodarefaApp(ctk.CTk):
         else:
             ctk.CTkLabel(
                 tags_row,
-                text="Sem marcadores",
+                text="Sem categorias",
                 text_color="#94A3B8",
                 font=app_font(10, slant="italic"),
             ).pack(side="left")
