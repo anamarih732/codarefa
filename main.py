@@ -882,11 +882,11 @@ class TaskEditor(ctk.CTkToplevel):
 # -----------------------------------------------------------------------------
 # Aplicação principal
 # -----------------------------------------------------------------------------
-class DevTaskApp(ctk.CTk):
+class CodarefaApp(ctk.CTk):
     def __init__(self):
         super().__init__()
-        self.db = Database(Path(__file__).with_name("dev_tasks.db"))
-        self.title("DevTasks | Lista de tarefas")
+        self.db = Database(Path(__file__).with_name("codarefa.db"))
+        self.title("Codarefa | Lista de tarefas")
         self.geometry("1160x780")
         self.minsize(900, 650)
         self.configure(fg_color=APP_BG)
@@ -922,7 +922,7 @@ class DevTaskApp(ctk.CTk):
         brand_text.pack(side="left", padx=10)
         ctk.CTkLabel(
             brand_text,
-            text="DEV TASKS",
+            text="CODAREFA",
             text_color=WHITE,
             font=app_font(16, weight="bold"),
         ).pack(anchor="w")
@@ -1487,5 +1487,5 @@ class DevTaskApp(ctk.CTk):
 
 
 if __name__ == "__main__":
-    app = DevTaskApp()
+    app = CodarefaApp()
     app.mainloop()

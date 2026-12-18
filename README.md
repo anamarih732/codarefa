@@ -14,7 +14,7 @@ Aplicativo desktop simples feito em Python + CustomTkinter, com persistência lo
 - Categorias iniciais: Frontend, Backend, Banco de Dados, Bug e Melhoria.
 - Filtrar por tarefas pendentes, concluídas ou por categoria.
 - Pesquisar pelo título e pela descrição.
-- Salvar os dados automaticamente no arquivo `dev_tasks.db`.
+- Salvar os dados automaticamente no arquivo `codarefa.db`.
 - Na primeira execução, criar o projeto inicial "Meu projeto"; tarefas existentes são associadas a ele durante a migração.
 - Impedir a exclusão de projetos que ainda tenham tarefas.
 
@@ -39,4 +39,4 @@ pip install -r requirements.txt
 python main.py
 ```
 
-O banco `dev_tasks.db` é criado automaticamente na mesma pasta de `main.py`.
+O banco `codarefa.db` é criado automaticamente na mesma pasta de `main.py`.
