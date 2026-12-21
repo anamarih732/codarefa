@@ -709,18 +709,6 @@ class CodarefaApp(ctk.CTk):
             command=lambda tid=task["id"], title=task["title"]: self.remove_task(tid, title),
         ).pack(side="left", padx=(6, 0))
 
-        def toggle_from_card(_event):
-            self.toggle_task(task["id"], not bool(task["completed"]))
-            return "break"
-
-        def bind_card_surface(widget):
-            if isinstance(widget, (ctk.CTkButton, ctk.CTkCheckBox)):
-                return
-            widget.bind("<Button-1>", toggle_from_card)
-            for child in widget.winfo_children():
-                bind_card_surface(child)
-
-        bind_card_surface(card)
         return card
 
     def select_status(self, status):
