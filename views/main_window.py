@@ -54,6 +54,16 @@ class CodarefaApp(ctk.CTk):
         self.project_filter_options = {"Todos os projetos": None}
         self.search_text = ""
         self.header_visible = True
+        self._projects = []
+        self._categories = []
+        self._all_tasks = []
+        self._card_cache = {}
+        self._empty_frame = None
+        self._empty_icon_label = None
+        self._category_rows = {}
+        self._all_categories_button = None
+        self._search_after_id = None
+        self._render_after_id = None
 
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -314,19 +324,21 @@ class CodarefaApp(ctk.CTk):
             self.section_label.grid_configure(pady=(12, 10))
 
     def refresh_all(self):
-        project_ids = {item["id"] for item in self.db.get_projects()}
+        self._projects = self.db.get_projects()
+        self._categories = self.db.get_categories()
+        project_ids = {item["id"] for item in self._projects}
         if self.selected_project_id not in project_ids:
             self.selected_project_id = None
         if self.selected_category_id is not None:
-            category_ids = {item["id"] for item in self.db.get_categories()}
+            category_ids = {item["id"] for item in self._categories}
             if self.selected_category_id not in category_ids:
                 self.selected_category_id = None
         self.refresh_project_filter()
         self.refresh_sidebar()
-        self.refresh_tasks()
+        self.refresh_tasks(reload_db=True)
 
     def refresh_project_filter(self):
-        projects = self.db.get_projects()
+        projects = self._projects
         options = {"Todos os projetos": None}
         for project in projects:
             label = project["name"]
@@ -348,35 +360,28 @@ class CodarefaApp(ctk.CTk):
         self.project_filter.set(selected_label)
 
     def refresh_sidebar(self):
-        for key, button in self.status_buttons.items():
-            active = self.status_filter == key and self.selected_category_id is None
-            button.configure(
-                fg_color=SIDEBAR_HOVER if active else "transparent",
-                text_color=WHITE if active else "#D8E2F2",
-            )
-
         for widget in self.category_nav.winfo_children():
             widget.destroy()
-        categories = self.db.get_categories()
+        self._category_rows.clear()
+        categories = self._categories
         self.category_count_label.configure(text=str(len(categories)))
 
-        all_categories_button = ctk.CTkButton(
+        self._all_categories_button = ctk.CTkButton(
             self.category_nav,
             text="◉   Todas as categorias",
             anchor="w",
             height=36,
-            fg_color=SIDEBAR_HOVER if self.selected_category_id is None else "transparent",
+            fg_color="transparent",
             hover_color=SIDEBAR_HOVER,
-            text_color=WHITE if self.selected_category_id is None else "#C4D0E4",
+            text_color="#C4D0E4",
             font=app_font(12),
             command=self.clear_category_filter,
         )
-        all_categories_button.pack(fill="x", pady=2)
+        self._all_categories_button.pack(fill="x", pady=2)
         for category in categories:
-            active = self.selected_category_id == category["id"]
             row = ctk.CTkFrame(
                 self.category_nav,
-                fg_color=SIDEBAR_HOVER if active else "transparent",
+                fg_color="transparent",
                 corner_radius=8,
             )
             row.pack(fill="x", pady=2)
@@ -389,14 +394,100 @@ class CodarefaApp(ctk.CTk):
                 height=36,
                 fg_color="transparent",
                 hover_color=SIDEBAR_HOVER,
-                text_color=WHITE if active else "#C4D0E4",
+                text_color="#C4D0E4",
                 font=app_font(12),
                 command=lambda cid=category["id"]: self.select_category(cid),
             )
             button.pack(side="left", fill="x", expand=True)
+            self._category_rows[category["id"]] = (row, button)
 
-    def refresh_tasks(self):
-        all_tasks = self.db.get_tasks(self.selected_project_id)
+        self._update_sidebar_selection()
+
+    def _update_sidebar_selection(self):
+        for key, button in self.status_buttons.items():
+            active = self.status_filter == key and self.selected_category_id is None
+            button.configure(
+                fg_color=SIDEBAR_HOVER if active else "transparent",
+                text_color=WHITE if active else "#D8E2F2",
+            )
+
+        if self._all_categories_button is not None:
+            all_active = self.selected_category_id is None
+            self._all_categories_button.configure(
+                fg_color=SIDEBAR_HOVER if all_active else "transparent",
+                text_color=WHITE if all_active else "#C4D0E4",
+            )
+
+        for category_id, (row, button) in self._category_rows.items():
+            active = self.selected_category_id == category_id
+            row.configure(fg_color=SIDEBAR_HOVER if active else "transparent")
+            button.configure(text_color=WHITE if active else "#C4D0E4")
+
+    def _task_card_signature(self, task):
+        return (
+            task["title"],
+            task["description"],
+            task["project_id"],
+            task["project_name"] if self.selected_project_id is None else None,
+            bool(task["completed"]),
+            bool(task["urgent"]),
+            tuple((c["id"], c["name"], c["color"]) for c in task["categories"]),
+        )
+
+    def _show_empty_state(self):
+        if self._empty_frame is None:
+            self._empty_frame = ctk.CTkFrame(
+                self.task_list, fg_color=WHITE, corner_radius=14, border_width=1, border_color=BORDER
+            )
+            self._empty_icon_label = ctk.CTkLabel(
+                self._empty_frame,
+                text="⌕" if self.search_text else "✓",
+                text_color=NEON_BLUE,
+                font=app_font(30, weight="bold"),
+            )
+            self._empty_icon_label.pack(pady=(25, 4))
+            ctk.CTkLabel(
+                self._empty_frame,
+                text="Nenhuma tarefa encontrada",
+                text_color=TEXT,
+                font=app_font(15, weight="bold"),
+            ).pack()
+            ctk.CTkLabel(
+                self._empty_frame,
+                text="Adicione uma nova tarefa ou altere os filtros de busca.",
+                text_color=MUTED,
+                font=app_font(12),
+            ).pack(pady=(5, 25))
+        else:
+            self._empty_icon_label.configure(text="⌕" if self.search_text else "✓")
+        self._empty_frame.grid(row=0, column=0, sticky="ew", padx=8, pady=10)
+
+    def _render_task_batch(self, items, start_index: int, batch_size: int = 15):
+        self._render_after_id = None
+        end_index = min(start_index + batch_size, len(items))
+        for index in range(start_index, end_index):
+            task = items[index]
+            task_id = task["id"]
+            signature = self._task_card_signature(task)
+            cached = self._card_cache.get(task_id)
+            if cached is not None and cached[0] == signature:
+                cached[1].grid(row=index, column=0, sticky="ew", padx=8, pady=6)
+            else:
+                if cached is not None:
+                    cached[1].destroy()
+                card = self._create_task_card(task, index)
+                self._card_cache[task_id] = (signature, card)
+
+        if end_index < len(items):
+            self._render_after_id = self.after(
+                1, lambda: self._render_task_batch(items, end_index, batch_size)
+            )
+
+    def refresh_tasks(self, reload_db: bool = True):
+        if reload_db:
+            self._all_tasks = self.db.get_tasks(self.selected_project_id)
+        all_tasks = self._all_tasks
+
         total = len(all_tasks)
         urgent = sum(1 for item in all_tasks if item["urgent"])
         completed = sum(1 for item in all_tasks if item["completed"])
@@ -409,7 +500,7 @@ class CodarefaApp(ctk.CTk):
         category_name = None
         if self.selected_category_id is not None:
             category = next(
-                (item for item in self.db.get_categories() if item["id"] == self.selected_category_id),
+                (item for item in self._categories if item["id"] == self.selected_category_id),
                 None,
             )
             if category:
@@ -424,7 +515,7 @@ class CodarefaApp(ctk.CTk):
         project_name = next(
             (
                 item["name"]
-                for item in self.db.get_projects()
+                for item in self._projects
                 if item["id"] == self.selected_project_id
             ),
             None,
@@ -450,33 +541,28 @@ class CodarefaApp(ctk.CTk):
                 continue
             filtered.append(task)
 
-        for widget in self.task_list.winfo_children():
-            widget.destroy()
+        if self._render_after_id is not None:
+            self.after_cancel(self._render_after_id)
+            self._render_after_id = None
+
+        valid_ids = {task["id"] for task in all_tasks}
+        for task_id in list(self._card_cache):
+            if task_id not in valid_ids:
+                self._card_cache.pop(task_id)[1].destroy()
+
+        filtered_ids = {task["id"] for task in filtered}
+        for task_id, (_, card) in self._card_cache.items():
+            if task_id not in filtered_ids:
+                card.grid_remove()
+
         if not filtered:
-            empty = ctk.CTkFrame(self.task_list, fg_color=WHITE, corner_radius=14, border_width=1, border_color=BORDER)
-            empty.grid(row=0, column=0, sticky="ew", padx=8, pady=10)
-            ctk.CTkLabel(
-                empty,
-                text="⌕" if self.search_text else "✓",
-                text_color=NEON_BLUE,
-                font=app_font(30, weight="bold"),
-            ).pack(pady=(25, 4))
-            ctk.CTkLabel(
-                empty,
-                text="Nenhuma tarefa encontrada",
-                text_color=TEXT,
-                font=app_font(15, weight="bold"),
-            ).pack()
-            ctk.CTkLabel(
-                empty,
-                text="Adicione uma nova tarefa ou altere os filtros de busca.",
-                text_color=MUTED,
-                font=app_font(12),
-            ).pack(pady=(5, 25))
+            self._show_empty_state()
             return
 
-        for index, task in enumerate(filtered):
-            self._create_task_card(task, index)
+        if self._empty_frame is not None:
+            self._empty_frame.grid_remove()
+
+        self._render_task_batch(filtered, 0, batch_size=20)
 
     def _create_task_card(self, task, index):
         if task["completed"]:
@@ -635,31 +721,43 @@ class CodarefaApp(ctk.CTk):
                 bind_card_surface(child)
 
         bind_card_surface(card)
+        return card
 
     def select_status(self, status):
         self.status_filter = status
         self.selected_category_id = None
-        self.refresh_sidebar()
-        self.refresh_tasks()
+        self._update_sidebar_selection()
+        self.refresh_tasks(reload_db=False)
 
     def select_category(self, category_id):
         self.selected_category_id = category_id
-        self.refresh_sidebar()
-        self.refresh_tasks()
+        self._update_sidebar_selection()
+        self.refresh_tasks(reload_db=False)
 
     def select_project(self, choice):
         self.selected_project_id = self.project_filter_options.get(choice)
-        self.refresh_sidebar()
-        self.refresh_tasks()
+        self._update_sidebar_selection()
+        self.refresh_tasks(reload_db=True)
 
     def clear_category_filter(self):
         self.selected_category_id = None
-        self.refresh_sidebar()
-        self.refresh_tasks()
+        self._update_sidebar_selection()
+        self.refresh_tasks(reload_db=False)
 
     def on_search(self, _event=None):
-        self.search_text = self.search_entry.get().strip()
-        self.refresh_tasks()
+        new_text = self.search_entry.get().strip()
+        if new_text == self.search_text and self._search_after_id is None:
+            return
+        if self._search_after_id is not None:
+            self.after_cancel(self._search_after_id)
+        self._search_after_id = self.after(150, self._apply_search)
+
+    def _apply_search(self):
+        self._search_after_id = None
+        new_text = self.search_entry.get().strip()
+        if new_text != self.search_text:
+            self.search_text = new_text
+            self.refresh_tasks(reload_db=False)
 
     def add_task(self):
         TaskEditor(
@@ -678,7 +776,7 @@ class CodarefaApp(ctk.CTk):
             content += f"\n\n{task['description']}"
         self.clipboard_clear()
         self.clipboard_append(content)
-        self.update()
+        self.update_idletasks()
         button.configure(text="Copiado!")
         button.after(1500, lambda: button.configure(text="Copiar"))
 
@@ -705,5 +803,11 @@ class CodarefaApp(ctk.CTk):
         ProjectManager(self, self.db, on_change=self.refresh_all)
 
     def close_app(self):
+        if self._search_after_id is not None:
+            self.after_cancel(self._search_after_id)
+            self._search_after_id = None
+        if self._render_after_id is not None:
+            self.after_cancel(self._render_after_id)
+            self._render_after_id = None
         self.db.close()
         self.destroy()

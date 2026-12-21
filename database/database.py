@@ -15,6 +15,10 @@ class Database:
         self.connection = sqlite3.connect(path)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA foreign_keys = ON")
+        self.connection.execute("PRAGMA journal_mode = WAL")
+        self.connection.execute("PRAGMA synchronous = NORMAL")
+        self.connection.execute("PRAGMA temp_store = MEMORY")
+        self.connection.execute("PRAGMA cache_size = -8000")
         self._create_tables()
         self._seed_categories_once()
 
@@ -107,6 +111,15 @@ class Database:
                     PRIMARY KEY (task_id, category_id)
                 )"""
             )
+            self.connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_tasks_project_id ON tasks(project_id)"
+            )
+            self.connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_tasks_sort ON tasks(completed ASC, updated_at DESC, id DESC)"
+            )
+            self.connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_task_categories_category_id ON task_categories(category_id)"
+            )
 
     def _seed_categories_once(self):
         row = self.connection.execute(
@@ -186,19 +199,37 @@ class Database:
             parameters = (project_id,)
         query += " ORDER BY t.completed ASC, t.updated_at DESC, t.id DESC"
         task_rows = self.connection.execute(query, parameters).fetchall()
+        if not task_rows:
+            return []
+
+        if project_id is not None:
+            category_rows = self.connection.execute(
+                """SELECT tc.task_id, c.id, c.name, c.color
+                   FROM task_categories tc
+                   INNER JOIN categories c ON c.id = tc.category_id
+                   INNER JOIN tasks t ON t.id = tc.task_id
+                   WHERE t.project_id = ?
+                   ORDER BY c.name COLLATE NOCASE""",
+                (project_id,),
+            ).fetchall()
+        else:
+            category_rows = self.connection.execute(
+                """SELECT tc.task_id, c.id, c.name, c.color
+                   FROM task_categories tc
+                   INNER JOIN categories c ON c.id = tc.category_id
+                   ORDER BY c.name COLLATE NOCASE"""
+            ).fetchall()
+
+        categories_by_task: dict[int, list[dict]] = {}
+        for row in category_rows:
+            categories_by_task.setdefault(row["task_id"], []).append(
+                {"id": row["id"], "name": row["name"], "color": row["color"]}
+            )
 
         tasks = []
         for task in task_rows:
-            categories = self.connection.execute(
-                """SELECT c.id, c.name, c.color
-                   FROM categories c
-                   INNER JOIN task_categories tc ON tc.category_id = c.id
-                   WHERE tc.task_id = ?
-                   ORDER BY c.name COLLATE NOCASE""",
-                (task["id"],),
-            ).fetchall()
             item = dict(task)
-            item["categories"] = [dict(category) for category in categories]
+            item["categories"] = categories_by_task.get(task["id"], [])
             tasks.append(item)
         return tasks
 
