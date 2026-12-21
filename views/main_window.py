@@ -5,6 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
+from config.paths import get_database_path
 
 import customtkinter as ctk
 
@@ -16,7 +17,6 @@ from config.settings import (
     BORDER,
     COMPLETED_BG,
     COMPLETED_BORDER,
-    DB_PATH,
     MUTED,
     NEON_BLUE,
     NEON_BLUE_HOVER,
@@ -39,9 +39,9 @@ from views.task_editor import TaskEditor
 class CodarefaApp(ctk.CTk):
     """Janela principal da lista de tarefas."""
 
-    def __init__(self, db_path: Path = DB_PATH):
+    def __init__(self, db_path: Path | None = None):
         super().__init__()
-        self.db = Database(db_path)
+        self.db = Database(db_path or get_database_path())
         self.title(APP_TITLE)
         self.geometry(APP_GEOMETRY)
         self.minsize(*APP_MIN_SIZE)

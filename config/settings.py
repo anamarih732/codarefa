@@ -1,10 +1,5 @@
 """Tema, cores e configurações do aplicativo Codarefa."""
 
-from pathlib import Path
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = BASE_DIR / "codarefa.db"
-
 APP_TITLE = "Codarefa | Lista de tarefas"
 APP_GEOMETRY = "1160x780"
 APP_MIN_SIZE = (900, 650)
