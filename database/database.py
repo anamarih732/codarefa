@@ -296,5 +296,20 @@ class Database:
         with self.connection:
             self.connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
 
+    def get_meta(self, key: str, default: str | None = None) -> str | None:
+        row = self.connection.execute(
+            "SELECT value FROM app_meta WHERE key = ?",
+            (key,),
+        ).fetchone()
+        return row["value"] if row else default
+
+    def set_meta(self, key: str, value: str):
+        with self.connection:
+            self.connection.execute(
+                "INSERT INTO app_meta (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
+
     def close(self):
         self.connection.close()

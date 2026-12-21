@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
@@ -69,7 +70,9 @@ class CodarefaApp(ctk.CTk):
         self.grid_rowconfigure(0, weight=1)
         self._build_sidebar()
         self._build_content()
+        self._load_saved_filters()
         self.refresh_all()
+        self._update_sidebar_selection()
 
     def _build_sidebar(self):
         self.sidebar = ctk.CTkFrame(self, width=238, corner_radius=0, fg_color=SIDEBAR)
@@ -717,21 +720,25 @@ class CodarefaApp(ctk.CTk):
         self.status_filter = status
         self.selected_category_id = None
         self._update_sidebar_selection()
+        self._save_filters()
         self.refresh_tasks(reload_db=False)
 
     def select_category(self, category_id):
         self.selected_category_id = category_id
         self._update_sidebar_selection()
+        self._save_filters()
         self.refresh_tasks(reload_db=False)
 
     def select_project(self, choice):
         self.selected_project_id = self.project_filter_options.get(choice)
         self._update_sidebar_selection()
+        self._save_filters()
         self.refresh_tasks(reload_db=True)
 
     def clear_category_filter(self):
         self.selected_category_id = None
         self._update_sidebar_selection()
+        self._save_filters()
         self.refresh_tasks(reload_db=False)
 
     def on_search(self, _event=None):
@@ -747,6 +754,7 @@ class CodarefaApp(ctk.CTk):
         new_text = self.search_entry.get().strip()
         if new_text != self.search_text:
             self.search_text = new_text
+            self._save_filters()
             self.refresh_tasks(reload_db=False)
 
     def add_task(self):
@@ -792,6 +800,44 @@ class CodarefaApp(ctk.CTk):
     def open_project_manager(self):
         ProjectManager(self, self.db, on_change=self.refresh_all)
 
+    def _load_saved_filters(self):
+        raw = self.db.get_meta("saved_filters")
+        if not raw:
+            return
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            return
+        if not isinstance(data, dict):
+            return
+
+        status = data.get("status_filter", "all")
+        if status in self.status_buttons:
+            self.status_filter = status
+
+        category_id = data.get("selected_category_id")
+        if isinstance(category_id, int):
+            self.selected_category_id = category_id
+
+        project_id = data.get("selected_project_id")
+        if isinstance(project_id, int):
+            self.selected_project_id = project_id
+
+        search_text = data.get("search_text", "")
+        if isinstance(search_text, str) and search_text:
+            self.search_text = search_text
+            self.search_entry.delete(0, "end")
+            self.search_entry.insert(0, search_text)
+
+    def _save_filters(self):
+        payload = {
+            "status_filter": self.status_filter,
+            "selected_category_id": self.selected_category_id,
+            "selected_project_id": self.selected_project_id,
+            "search_text": self.search_text,
+        }
+        self.db.set_meta("saved_filters", json.dumps(payload))
+
     def close_app(self):
         if self._search_after_id is not None:
             self.after_cancel(self._search_after_id)
@@ -799,5 +845,7 @@ class CodarefaApp(ctk.CTk):
         if self._render_after_id is not None:
             self.after_cancel(self._render_after_id)
             self._render_after_id = None
+        self.search_text = self.search_entry.get().strip()
+        self._save_filters()
         self.db.close()
         self.destroy()
