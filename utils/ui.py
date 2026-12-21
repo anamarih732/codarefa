@@ -19,3 +19,12 @@ def app_font(size: int, weight: str | None = None, slant: str = "roman"):
         font = ctk.CTkFont(size=scaled_size, weight=weight, slant=slant)
         _FONT_CACHE[key] = font
     return font
+
+
+def configure_fast_scroll(
+    scrollable_frame: ctk.CTkScrollableFrame, pixels_per_unit: int = 4
+) -> None:
+    """Aumenta o deslocamento por passo de rolagem em CTkScrollableFrame."""
+    canvas = getattr(scrollable_frame, "_parent_canvas", None)
+    if canvas is not None:
+        canvas.configure(yscrollincrement=pixels_per_unit)

@@ -30,7 +30,7 @@ from config.settings import (
 )
 from database.database import Database
 from utils.colors import contrast_text_color, is_very_light_color
-from utils.ui import app_font
+from utils.ui import app_font, configure_fast_scroll
 from views.category_windows import CategoryManager
 from views.project_windows import ProjectManager
 from views.task_editor import TaskEditor
@@ -153,6 +153,7 @@ class CodarefaApp(ctk.CTk):
             self.sidebar, fg_color="transparent", corner_radius=0
         )
         self.category_nav.pack(fill="both", expand=True, padx=12, pady=(0, 10))
+        configure_fast_scroll(self.category_nav)
 
         footer = ctk.CTkFrame(self.sidebar, fg_color="transparent")
         footer.pack(fill="x", padx=12, pady=(0, 18))
@@ -311,6 +312,7 @@ class CodarefaApp(ctk.CTk):
         )
         self.task_list.grid(row=3, column=0, sticky="nsew", padx=26, pady=(0, 20))
         self.task_list.grid_columnconfigure(0, weight=1)
+        configure_fast_scroll(self.task_list)
 
     def toggle_header(self):
         self.header_visible = not self.header_visible

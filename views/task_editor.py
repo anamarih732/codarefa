@@ -19,7 +19,7 @@ from config.settings import (
     WHITE,
 )
 from database.database import Database
-from utils.ui import app_font
+from utils.ui import app_font, configure_fast_scroll
 
 
 class TaskEditor(ctk.CTkToplevel):
@@ -48,6 +48,7 @@ class TaskEditor(ctk.CTkToplevel):
 
         scroll = ctk.CTkScrollableFrame(self, fg_color=APP_BG)
         scroll.pack(fill="both", expand=True, padx=16, pady=14)
+        configure_fast_scroll(scroll)
 
         panel = ctk.CTkFrame(scroll, fg_color=WHITE, corner_radius=16)
         panel.pack(fill="both", expand=True, padx=3, pady=3)

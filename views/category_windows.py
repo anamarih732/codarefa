@@ -21,7 +21,7 @@ from config.settings import (
 )
 from database.database import Database
 from utils.colors import contrast_text_color
-from utils.ui import app_font
+from utils.ui import app_font, configure_fast_scroll
 
 
 class CategoryEditor(ctk.CTkToplevel):
@@ -160,6 +160,7 @@ class CategoryManager(ctk.CTkToplevel):
             self, fg_color=WHITE, corner_radius=14, border_width=1, border_color=BORDER
         )
         self.list_frame.pack(fill="both", expand=True, padx=24, pady=(0, 14))
+        configure_fast_scroll(self.list_frame)
 
         ctk.CTkButton(
             self,
