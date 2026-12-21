@@ -314,6 +314,24 @@ class Database:
 # -----------------------------------------------------------------------------
 # Janela de criação/edição de categoria
 # -----------------------------------------------------------------------------
+def _color_luminance(hex_color: str) -> float:
+    color = hex_color or NEON_BLUE
+    r = int(color[1:3], 16)
+    g = int(color[3:5], 16)
+    b = int(color[5:7], 16)
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def contrast_text_color(hex_color: str) -> str:
+    """Return dark or light text color based on background luminance."""
+    return TEXT if _color_luminance(hex_color) > 150 else WHITE
+
+
+def is_very_light_color(hex_color: str) -> bool:
+    """Return True for white or near-white colors that need a border on white cards."""
+    return _color_luminance(hex_color) > 230
+
+
 class CategoryEditor(ctk.CTkToplevel):
     def __init__(self, master, db: Database, category=None, on_save=None):
         super().__init__(master)
@@ -377,15 +395,10 @@ class CategoryEditor(ctk.CTkToplevel):
 
     def _update_color_button(self):
         hex_color = self.selected_color or NEON_BLUE
-        r = int(hex_color[1:3], 16)
-        g = int(hex_color[3:5], 16)
-        b = int(hex_color[5:7], 16)
-        luminance = 0.299 * r + 0.587 * g + 0.114 * b
-        text_color = TEXT if luminance > 150 else WHITE
         self.color_button.configure(
             fg_color=hex_color,
             hover_color=hex_color,
-            text_color=text_color,
+            text_color=contrast_text_color(hex_color),
         )
 
     def choose_color(self):
@@ -1434,14 +1447,21 @@ class CodarefaApp(ctk.CTk):
             ).pack(side="left", padx=(0, 6))
         if task["categories"]:
             for category in task["categories"]:
-                ctk.CTkLabel(
+                badge = ctk.CTkFrame(
                     tags_row,
-                    text=category["name"],
                     fg_color=category["color"],
-                    text_color=WHITE,
                     corner_radius=6,
+                    border_width=1 if is_very_light_color(category["color"]) else 0,
+                    border_color="#CBD5E1",
+                )
+                badge.pack(side="left", padx=(0, 6))
+                ctk.CTkLabel(
+                    badge,
+                    text=category["name"],
+                    fg_color="transparent",
+                    text_color=contrast_text_color(category["color"]),
                     font=app_font(10, weight="bold"),
-                ).pack(side="left", padx=(0, 6))
+                ).pack(padx=6, pady=2)
         else:
             ctk.CTkLabel(
                 tags_row,
