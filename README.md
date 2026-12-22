@@ -1,5 +1,7 @@
 # Codarefa — Gerenciador de tarefas para desenvolvedores
 
+![Imagem da tela inicial do sistema](FotoCodarefa.png)
+
 Aplicativo desktop desenvolvido em **Python**, com interface gráfica em **CustomTkinter** e persistência de dados em **SQLite**, criado com ChatGPT.
 
 ## Sobre o projeto
@@ -96,7 +98,7 @@ python -m pip install --upgrade pyinstaller
 Execute o comando:
 
 ```bash
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name Codarefa main.py
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name Codarefa --icon=assets/codarefa.ico --add-data "assets/codarefa.ico;assets" main.py
 ```
 
 > O comando acima gera um executável independente do banco de dados pessoal do desenvolvedor. O SQLite cria o banco de dados do usuário na primeira execução.
