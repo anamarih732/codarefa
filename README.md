@@ -1,6 +1,6 @@
 # Codarefa — Gerenciador de tarefas para desenvolvedores
 
-![Imagem da tela inicial do sistema](FotoCodarefa.png)
+![Imagem da tela inicial do sistema](./assets/FotoCodarefa.png)
 
 Aplicativo desktop desenvolvido em **Python**, com interface gráfica em **CustomTkinter** e persistência de dados em **SQLite**, criado com ChatGPT.
 
