@@ -51,3 +51,11 @@ def get_database_path() -> Path:
             shutil.copy2(bundled_database, database_path)
 
     return database_path
+
+def get_asset_path(filename: str) -> Path:
+    if getattr(sys, "frozen", False):
+        base_dir = Path(sys._MEIPASS)
+    else:
+        base_dir = Path(__file__).resolve().parents[1]
+
+    return base_dir / "assets" / filename

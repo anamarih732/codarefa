@@ -6,7 +6,7 @@ import json
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
-from config.paths import get_database_path
+from config.paths import get_database_path, get_asset_path
 
 import customtkinter as ctk
 
@@ -42,6 +42,7 @@ class CodarefaApp(ctk.CTk):
 
     def __init__(self, db_path: Path | None = None):
         super().__init__()
+        self.iconbitmap(str(get_asset_path("codarefa.ico")))
         self.db = Database(db_path or get_database_path())
         self.title(APP_TITLE)
         self.geometry(APP_GEOMETRY)
